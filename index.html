@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PlasticSmart — Say No to Plastic</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+:root{--green:#2ecc71;--blue:#3498db;--dark:#223;--muted:#6b7280;--card:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#f4faf4;}
+/* Hero background */
+.hero-bg{position:fixed;inset:0;background-image:url('https://images.unsplash.com/photo-1529257414779-1961a5b3f4c1?q=80&w=1400&auto=format&fit=crop&ixlib=rb-4.0.3&s=1f3b7d8c6c0b9d4b9f9f0f4c2b6a6a6a');background-size:cover;background-position:center;filter:brightness(0.65);z-index:0;}
+.overlay{position:relative;z-index:2;min-height:100vh;display:flex;flex-direction:column}
+.wrap{max-width:1100px;margin:0 auto;padding:20px;position:relative;z-index:3}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 0;color:white}
+.logo{display:inline-grid;place-items:center;width:50px;height:50px;border-radius:10px;background:linear-gradient(135deg,var(--green),var(--blue));color:white;font-weight:800}
+.card{background:rgba(255,255,255,0.96);padding:16px;border-radius:12px;box-shadow:0 12px 40px rgba(10,30,60,0.08);color:var(--dark);margin-top:12px}
+form input{width:100%;padding:10px;margin:8px 0;border-radius:8px;border:1px solid rgba(0,0,0,0.08)}
+form button,.start-btn{background:var(--blue);color:white;padding:10px;border-radius:8px;border:none;font-weight:700;cursor:pointer;width:100%}
+.start-btn{display:none;background:var(--green);margin-top:10px}
+.hidden{display:none}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+nav a{text-decoration:none;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.12);color:white;font-weight:600}
+#map{height:120px;border-radius:10px;margin-top:8px}
+.alt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:8px}
+.alt-item{text-align:left;padding:10px;background:var(--card);border-radius:8px;display:flex;gap:8px;align-items:center}
+.alt-item img{width:36px;height:36px;flex:0 0 36px}
+.didyouknow{margin-top:8px;padding:8px;background:#e8f8ef;border-left:4px solid var(--green);border-radius:6px;font-size:14px;color:#064420}
+footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center;padding:20px 0}
+.fade-in{animation:fadeIn 0.9s ease both}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Loading overlay (transparent background) */
+#loaderOverlay{position:fixed;inset:0;display:grid;place-items:center;z-index:9999;background:transparent;pointer-events:none;opacity:1;transition:opacity 0.6s ease}
+.loader-box{width:140px;height:140px;display:grid;place-items:center;background:rgba(255,255,255,0.0);border-radius:999px}
+/* spinning earth animation */
+.earth{width:92px;height:92px;animation:spin 2s linear infinite}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+/* small responsive tweaks */
+@media(max-width:860px){nav{justify-content:flex-start} .alt-item{font-size:14px} header{padding:8px 0}}
+</style>
+</head>
+<body>
+<div class="hero-bg" aria-hidden="true"></div>
+
+<!-- Loading overlay (transparent) -->
+<div id="loaderOverlay" aria-hidden="true">
+  <div class="loader-box">
+    <!-- SVG Earth with recycle arrows (transparent background) -->
+    <svg class="earth" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Loading">
+      <g transform="translate(32,32)">
+        <g style="transform-origin: center;">
+          <circle r="28" fill="#8fd3a7" stroke="#2f8b49" stroke-width="1.5"></circle>
+          <!-- simple continents (cartoon) -->
+          <path d="M-10 -6 q6 -10 14 -6 q2 6 -4 10 q-8 4 -10 2 z" fill="#2f8b49"></path>
+          <path d="M8 6 q4 -6 10 -4 q1 4 -2 6 q-6 2 -8 -2 z" fill="#2f8b49"></path>
+        </g>
+        <!-- recycle arrows around earth -->
+        <g stroke="#2f8b49" stroke-width="2" fill="none">
+          <path d="M-22 0 a22 22 0 0 1 44 0" stroke-linecap="round" stroke-linejoin="round"></path>
+          <polyline points="11,-11 16,-16 12,-18" fill="#2f8b49"></polyline>
+          <path d="M22 0 a22 22 0 0 1 -44 0" stroke-linecap="round" stroke-linejoin="round"></path>
+          <polyline points="-11,11 -16,16 -12,18" fill="#2f8b49"></polyline>
+        </g>
+      </g>
+    </svg>
+  </div>
+</div>
+
+<div class="overlay" id="pageOverlay" style="visibility:hidden;opacity:0">
+  <div class="wrap">
+    <header>
+      <div style="display:flex;gap:12px;align-items:center;color:white">
+        <div class="logo">PS</div>
+        <div><div style="font-weight:800">PlasticSmart</div><div style="font-size:12px;color:rgba(255,255,255,0.9)">Say No to Plastic — Save Our Planet</div></div>
+      </div>
+      <div id="userArea" style="color:white">Please login to continue</div>
+    </header>
+
+    <div class="card fade-in" id="loginCard">
+      <h3>Login</h3>
+      <p style="color:var(--muted)">Admin: charith@gmail.com / 1234 — or use any other email for guest access</p>
+      <form id="loginForm" onsubmit="return false;">
+        <input id="email" type="email" placeholder="Email" required />
+        <input id="password" type="password" placeholder="Password" required />
+        <button id="loginBtn">Login</button>
+      </form>
+      <button id="startLearning" class="start-btn">Start Learning</button>
+    </div>
+
+    <div class="card hidden" id="userCard">
+      <strong id="welcomeMsg"></strong><br>
+      <button id="logoutBtn" style="background:#eee;border:none;padding:8px 10px;border-radius:8px;cursor:pointer;margin-top:8px">Logout</button>
+    </div>
+
+    <div id="siteArea" class="hidden">
+      <nav>
+        <a href="#about">About</a>
+        <a href="#recyclable">Recyclable</a>
+        <a href="#nonrecyclable">Non‑Recyclable</a>
+        <a href="#alternatives">Alternatives</a>
+        <a href="#contact">Contact</a>
+      </nav>
+
+      <section id="about" class="card fade-in">
+        <h2>About</h2>
+        <p>Plastic pollution harms wildlife, increases greenhouse emissions, and contaminates ecosystems. PlasticSmart helps people learn which plastics to recycle, which to avoid, and sustainable swaps to protect the planet.</p>
+      </section>
+
+      <section id="recyclable" class="card fade-in">
+        <h2>Recyclable Plastics (How to identify & what to do)</h2>
+        <ul>
+          <li><b>Type 1 — PET</b> (Polyethylene Terephthalate): water & soft drink bottles. <img src="https://img.icons8.com/fluency/48/000000/recycle.png" alt="PET" style="width:20px;height:20px;vertical-align:middle;margin-left:8px"/></li>
+          <li><b>Type 2 — HDPE</b> (High-Density Polyethylene): milk jugs, detergent bottles. <img src="https://img.icons8.com/fluency/48/000000/water-bottle.png" alt="HDPE" style="width:20px;height:20px;vertical-align:middle;margin-left:8px"/></li>
+          <li><b>Type 4 — LDPE</b> (Low-Density Polyethylene): plastic bags, squeezable bottles — usually recycled via store drop-offs. <img src="https://img.icons8.com/fluency/48/000000/plastic-bag.png" alt="LDPE" style="width:20px;height:20px;vertical-align:middle;margin-left:8px"/></li>
+          <li><b>Type 5 — PP</b> (Polypropylene): yogurt cups, bottle caps. <img src="https://img.icons8.com/fluency/48/000000/cup.png" alt="PP" style="width:20px;height:20px;vertical-align:middle;margin-left:8px"/></li>
+          <li style="margin-top:6px">🔹 <b>Before recycling:</b> Rinse, empty, flatten where possible, and follow local sorting rules to avoid contamination.</li>
+        </ul>
+        <div class="didyouknow">💡 <b>Did you know?</b> PET bottles can take <b>450 years</b> to decompose. Recycling saves energy and reduces greenhouse gases.</div>
+      </section>
+
+      <section id="nonrecyclable" class="card fade-in">
+        <h2>Non‑Recyclable / Problematic Plastics</h2>
+        <ul>
+          <li><b>Type 3 — PVC</b> (Polyvinyl Chloride): pipes, vinyl products, cling film. Toxic when burned. <img src="https://img.icons8.com/fluency/48/000000/pipe.png" alt="PVC" style="width:20px;height:20px;vertical-align:middle;margin-left:8px"/></li>
+          <li><b>Type 6 — PS</b> (Polystyrene): foam cups, takeaway containers, packing peanuts. Breaks into microplastics easily. <img src="https://img.icons8.com/fluency/48/000000/foam-box.png" alt="PS" style="width:20px;height:20px;vertical-align:middle;margin-left:8px"/></li>
+          <li><b>Type 7 — Other / Mixed:</b> Multi-layer packets (chips), composite packaging. Hard to separate and recycle. <img src="https://img.icons8.com/fluency/48/000000/packaging.png" alt="Other" style="width:20px;height:20px;vertical-align:middle;margin-left:8px"/></li>
+          <li style="margin-top:6px">⚠️ <b>Tip:</b> Avoid single-use and mixed plastics; prefer simpler packaging you can recycle.</li>
+        </ul>
+        <div class="didyouknow">💡 <b>Did you know?</b> Up to <b>12 million tonnes</b> of plastic leak into the oceans every year — reducing single-use items helps protect marine life.</div>
+      </section>
+
+      <section id="alternatives" class="card fade-in">
+        <h2>Alternatives to Plastic (Practical swaps)</h2>
+        <div class="alt-grid">
+          <div class="alt-item"><img src="https://img.icons8.com/fluency/48/000000/water-bottle.png" alt="bottle"/><div><b>Metal/Glass Bottles</b><div class="small">Refill and reuse instead of buying single-use bottles.</div></div></div>
+          <div class="alt-item"><img src="https://img.icons8.com/fluency/48/000000/shopping-bag.png" alt="bag"/><div><b>Cloth/Jute Bags</b><div class="small">Durable, washable and compostable at end of life.</div></div></div>
+          <div class="alt-item"><img src="https://img.icons8.com/fluency/48/000000/bamboo.png" alt="bamboo"/><div><b>Bamboo Products</b><div class="small">Toothbrushes, cutlery — renewable and biodegradable.</div></div></div>
+          <div class="alt-item"><img src="https://img.icons8.com/fluency/48/000000/paper.png" alt="paper"/><div><b>Paper Packaging</b><div class="small">Prefer recycled paper packaging for food and deliveries.</div></div></div>
+        </div>
+        <div class="didyouknow">💡 <b>Did you know?</b> Using a reusable bottle for a year prevents roughly <b>167 single-use plastic bottles</b> from being used.</div>
+      </section>
+
+      <section id="contact" class="card fade-in">
+        <h2>Contact & Nearby Recycling Centres</h2>
+        <p>Allow location access to show recycling centres near you.</p>
+        <div id="map"></div>
+        <p id="mapMsg" style="font-size:14px;color:var(--muted)"></p>
+      </section>
+
+      <footer>© 2025 PlasticSmart — Awareness project</footer>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Loader: show for 2 seconds then reveal page (transparent overlay)
+const loader = document.getElementById('loaderOverlay');
+const pageOverlay = document.getElementById('pageOverlay');
+setTimeout(()=>{
+  loader.style.opacity = '0';
+  setTimeout(()=>{ loader.style.display='none'; pageOverlay.style.visibility='visible'; pageOverlay.style.opacity='1'; },600);
+},2000);
+
+// Admin credentials
+const ADMIN_EMAIL="charith@gmail.com", ADMIN_PASS="1234";
+
+// Elements
+const loginForm = document.getElementById('loginForm');
+const startBtn = document.getElementById('startLearning');
+const loginCard = document.getElementById('loginCard');
+const userCard = document.getElementById('userCard');
+const welcomeMsg = document.getElementById('welcomeMsg');
+const siteArea = document.getElementById('siteArea');
+const logoutBtn = document.getElementById('logoutBtn');
+const userArea = document.getElementById('userArea');
+const mapMsg = document.getElementById('mapMsg');
+
+function showSite(isAdmin,email){
+  loginCard.classList.add('hidden');
+  userCard.classList.remove('hidden');
+  siteArea.classList.remove('hidden');
+  startBtn.style.display='block';
+  welcomeMsg.textContent = isAdmin ? 'Welcome, Admin!' : 'Welcome, Guest!';
+  userArea.textContent = 'Logged in as ' + email;
+  setTimeout(()=>{ if(window.map) map.invalidateSize(); },500);
+}
+
+function logout(){
+  loginCard.classList.remove('hidden');
+  userCard.classList.add('hidden');
+  siteArea.classList.add('hidden');
+  startBtn.style.display='none';
+  userArea.textContent = 'Please login to continue';
+  document.getElementById('email').value='';
+  document.getElementById('password').value='';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+loginForm.addEventListener('submit', (e)=>{
+  e.preventDefault();
+  const email = document.getElementById('email').value.trim();
+  const pwd = document.getElementById('password').value;
+  if(!email || !pwd){ alert('Enter email and password'); return; }
+  const isAdmin = (email.toLowerCase() === ADMIN_EMAIL.toLowerCase() && pwd === ADMIN_PASS);
+  if(isAdmin || (email && pwd)){
+    showSite(isAdmin,email);
+  } else {
+    alert('Invalid credentials');
+  }
+});
+
+startBtn.addEventListener('click', ()=>{
+  document.getElementById('about').scrollIntoView({behavior:'smooth'});
+});
+
+logoutBtn.addEventListener('click', ()=> logout());
+
+// Initialize map
+const map = L.map('map').setView([20.5937,78.9629],5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+window.map = map;
+
+// Overpass search for recycling amenity
+async function findRecycling(lat,lon,radius=5000){
+  const query = `[out:json][timeout:25];
+  (
+    node["amenity"="recycling"](around:${radius},${lat},${lon});
+    way["amenity"="recycling"](around:${radius},${lat},${lon});
+    relation["amenity"="recycling"](around:${radius},${lat},${lon});
+  );
+  out center;`;
+  try{
+    mapMsg.textContent = 'Searching for recycling centres nearby...';
+    const resp = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body: query, headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+    const data = await resp.json();
+    if(!data.elements || data.elements.length===0){ mapMsg.textContent = 'No recycling centres found within 5 km.'; return; }
+    mapMsg.textContent = `Found ${data.elements.length} centres nearby.`;
+    const markers = [];
+    data.elements.forEach(el=>{
+      const latc = el.lat || (el.center && el.center.lat);
+      const lonc = el.lon || (el.center && el.center.lon);
+      if(latc && lonc){
+        const name = el.tags && (el.tags.name || el.tags.operator || 'Recycling Point');
+        const m = L.marker([latc, lonc]).addTo(map);
+        m.bindPopup(`<b>${name}</b>`);
+        markers.push(m);
+      }
+    });
+    if(markers.length){ const g = L.featureGroup(markers); map.fitBounds(g.getBounds(),{maxZoom:14,padding:[30,30]}); }
+  }catch(e){ console.error(e); mapMsg.textContent='Error loading map data'; }
+}
+
+// Locate and search after site visible
+function locateAndSearch(){
+  if(!navigator.geolocation){ mapMsg.textContent='Geolocation not supported.'; return; }
+  mapMsg.textContent='Requesting location...';
+  navigator.geolocation.getCurrentPosition(p=>{
+    const lat=p.coords.latitude, lon=p.coords.longitude;
+    L.circle([lat,lon],{radius:40,color:'green',fillOpacity:0.15}).addTo(map).bindPopup('You are here').openPopup();
+    map.setView([lat,lon],13);
+    findRecycling(lat,lon,5000);
+  }, err=>{ mapMsg.textContent='Location permission denied or unavailable.'; }, {timeout:10000});
+}
+
+// Observe siteArea visibility
+const obs = new MutationObserver(()=>{
+  if(!siteArea.classList.contains('hidden')){ setTimeout(()=>{ map.invalidateSize(); locateAndSearch(); },600); obs.disconnect(); }
+});
+obs.observe(siteArea,{attributes:true,attributeFilter:['class']});
+</script>
+</body>
+</html>
